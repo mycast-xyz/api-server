@@ -3,7 +3,12 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomBytes, randomUUID } from 'crypto';
 import { spawn } from 'child_process';
-import { setTimeout as sleep } from 'timers/promises';
+import { sharedUploadBucket, sharedUserBucket } from '../AttachmentTraffic';
+export {
+    UploadBucket,
+    sharedUploadBucket,
+    sharedUserBucket,
+} from '../AttachmentTraffic';
 import { BaseRouter } from '../BaseRouter';
 import { UserDbManager } from '../../../../models/user/UserDbManager';
 
@@ -36,46 +41,13 @@ export const videoPolicy = () => ({
     maxSeconds: setting('VIDEO_MAX_SECONDS', 180),
     userBytesPerSecond: setting('VIDEO_USER_BYTES_PER_SECOND', 1024 * 1024),
     totalBytesPerSecond: setting(
-        'VIDEO_TOTAL_BYTES_PER_SECOND',
-        5 * 1024 * 1024
+        'UPLOAD_TOTAL_BYTES_PER_SECOND',
+        setting('VIDEO_TOTAL_BYTES_PER_SECOND', 5 * 1024 * 1024)
     ),
     maxConcurrent: setting('VIDEO_MAX_CONCURRENT', 3),
     storageBytes: setting('VIDEO_STORAGE_BYTES', 2 * 1024 * 1024 * 1024),
     retentionDays: setting('VIDEO_RETENTION_DAYS', 30),
 });
-
-// One shared bucket across both HTTP listeners and all active users in this process.
-export class UploadBucket {
-    private tokens: number;
-    private updated = Date.now();
-    constructor(private readonly bytesPerSecond: number) {
-        this.tokens = bytesPerSecond;
-    }
-    async take(bytes: number, signal: AbortSignal): Promise<void> {
-        while (bytes > 0) {
-            signal.throwIfAborted();
-            const now = Date.now();
-            this.tokens = Math.min(
-                this.bytesPerSecond,
-                this.tokens +
-                    ((now - this.updated) * this.bytesPerSecond) / 1000
-            );
-            this.updated = now;
-            const available = Math.min(bytes, Math.floor(this.tokens));
-            this.tokens -= available;
-            bytes -= available;
-            if (bytes > 0)
-                await sleep(
-                    Math.max(
-                        2,
-                        Math.min(50, (bytes * 1000) / this.bytesPerSecond)
-                    ),
-                    undefined,
-                    { signal }
-                );
-        }
-    }
-}
 
 function run(
     executable: string,
@@ -118,7 +90,9 @@ export class VideoRouter extends BaseRouter {
     private readonly users = new UserDbManager();
     private readonly tickets = new Map<string, Ticket>();
     private readonly busyUsers = new Set<number>();
-    private readonly bucket = new UploadBucket(this.policy.totalBytesPerSecond);
+    private readonly bucket = sharedUploadBucket(
+        this.policy.totalBytesPerSecond
+    );
     private readonly initialize: Promise<void>;
     private maintenance = Promise.resolve();
     private reserved = 0;
@@ -412,7 +386,10 @@ export class VideoRouter extends BaseRouter {
             const input = path.join(directory, 'input.mp4');
             const output = await fs.open(input, 'wx');
             let written = 0;
-            const userBucket = new UploadBucket(this.policy.userBytesPerSecond);
+            const userBucket = sharedUserBucket(
+                ticket!.user,
+                this.policy.userBytesPerSecond
+            );
             try {
                 for await (const chunk of req) {
                     if (written + chunk.length > ticket!.bytes)
