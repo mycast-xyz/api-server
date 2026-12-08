@@ -29,6 +29,7 @@ import { UsersRouter } from './route/users/UsersRouter';
 import { ChzzkRouter } from './route/chzzk/ChzzkRouter';
 import { VideoRouter } from './route/video/VideoRouter';
 import { UserBotRouter } from './route/userbot/UserBotRouter';
+import { FileRouter } from './route/file/FileRouter';
 
 export class ExpressServerManager implements IServerManager {
     private static ERROR_MSG = 'ERROR';
@@ -100,6 +101,7 @@ export class ExpressServerManager implements IServerManager {
             exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges']
         }), bodyParser.json({ limit: '16kb' }), new VideoRouter().getRouter());
         app.use('/user-bots', bodyParser.json({ limit: '16kb' }), new UserBotRouter().getRouter());
+        app.use('/file', bodyParser.json({ limit: '16kb' }), new FileRouter().getRouter());
         app.use(bodyParser.json({ limit: '20mb' }));
         app.use(bodyParser.urlencoded({ extended: true, limit: '20mb' }));
 

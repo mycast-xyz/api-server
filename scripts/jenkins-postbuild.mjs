@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 if (process.env.JENKINS_HOME && resolve(process.env.WORKSPACE || '') === process.cwd()) {
     if (+process.versions.node.split('.')[0] < 22) throw new Error('Jenkins requires Node.js 22 or newer.');
     await import('./prepare-video.mjs');
+    await import('./prepare-files.mjs');
     const video = dotenv.parse(await readFile('.env'));
     execFileSync('npm', ['test'], { stdio: 'inherit', env: {
         ...process.env, FFMPEG_PATH: video.FFMPEG_PATH, FFPROBE_PATH: video.FFPROBE_PATH
