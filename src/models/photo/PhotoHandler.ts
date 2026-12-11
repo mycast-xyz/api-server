@@ -20,7 +20,12 @@ export class PhotoHandler {
         base64: string
     ): Promise<InsertPhotoDao | null> {
         const uploaderIdx = await this.getUserIdxByPrivKey(privKey);
+        return this.uploadPhotoForUser(uploaderIdx, base64);
+    }
 
+    // Internal entry point: caller must resolve a confirmed owner through authentication.
+    public async uploadPhotoForUser(uploaderIdx: number, base64: string): Promise<InsertPhotoDao | null> {
+        if (!Number.isSafeInteger(uploaderIdx) || uploaderIdx < 1) throw Error('Invalid uploader');
         const imgurData = await this.mImgurHandler.uploadBase64(base64);
         if (!imgurData) {
             return null;

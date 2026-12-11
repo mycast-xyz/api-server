@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { createPool, Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { Config } from '../../Config';
 import { UserBotSecrets } from './UserBotSecrets';
@@ -12,6 +12,16 @@ export class UserBotRepository {
             connectionLimit: 4, timezone: 'Z' });
     }
     async close() { await this.pool.end(); }
+    async authenticateBot(token: string): Promise<{ id: string; owner: number }> {
+        if (!/^mub_[A-Za-z0-9_-]{43}$/.test(token)) this.fail(401, '유효한 봇 토큰이 필요합니다.');
+        const hash = createHash('sha256').update(token).digest('hex');
+        const [rows] = await this.pool.execute<RowDataPacket[]>(
+            `SELECT b.id,b.owner_idx FROM user_bot_token t JOIN user_bot b ON b.id=t.bot_id
+             JOIN user u ON u.idx=b.owner_idx WHERE t.token_hash=? AND t.revoked_at IS NULL
+             AND (t.expires_at IS NULL OR t.expires_at>UTC_TIMESTAMP()) AND b.deleted_at IS NULL AND u.confirm=1`, [hash]);
+        if (!rows.length) this.fail(401, '유효한 봇 토큰이 필요합니다.');
+        return { id: rows[0].id, owner: Number(rows[0].owner_idx) };
+    }
     private fail(status: number, message: string): never { throw Object.assign(new Error(message), { status }); }
     private async owner(connection: PoolConnection, key: string): Promise<number> {
         if (!key || key.startsWith('mub_')) this.fail(401, '소유자 계정으로 로그인해 주세요.');

@@ -1,5 +1,6 @@
 import * as bodyParser from 'body-parser';
 import * as express from 'express';
+import { UserBotMediaRouter } from './route/userbot/UserBotMediaRouter';
 import cors = require('cors');
 import { readFileSync } from 'fs';
 import * as http from 'http';
@@ -100,6 +101,8 @@ export class ExpressServerManager implements IServerManager {
             allowedHeaders: ['Content-Type', 'Authorization', 'Range'],
             exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges']
         }), bodyParser.json({ limit: '16kb' }), new VideoRouter().getRouter());
+        // Bot uploads authenticate before consuming raw bytes; mount before all JSON parsers.
+        app.use('/user-bots', new UserBotMediaRouter().getRouter());
         app.use('/user-bots', bodyParser.json({ limit: '16kb' }), new UserBotRouter().getRouter());
         app.use('/file', bodyParser.json({ limit: '16kb' }), new FileRouter().getRouter());
         app.use(bodyParser.json({ limit: '20mb' }));

@@ -40,7 +40,7 @@ export class ImgurHandler {
             headers: { Authorization: `Client-ID ${Config.IMGUR_CLIENT_ID}` },
         };
         const data = qs.stringify({ image: content });
-        const res = await Axios.post<ImgurResponse>(uri, data, opt);
+        const res = await Axios.post<ImgurResponse>(uri, data, { ...opt, timeout: 60000 });
         const result = res.data;
         return result.success ? result.data : null;
     }
