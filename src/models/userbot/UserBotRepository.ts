@@ -1,3 +1,4 @@
+import { botStream } from './UserBotStream';
 import { createHash, randomUUID } from 'crypto';
 import { createPool, Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { Config } from '../../Config';
@@ -49,7 +50,7 @@ export class UserBotRepository {
         return this.transaction(key, async (connection, owner) => {
             const [rows] = await connection.execute<RowDataPacket[]>(
                 'SELECT b.id,b.name,b.icon,(t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at>UTC_TIMESTAMP())) AS tokenActive,t.expires_at AS expiresAt FROM user_bot b JOIN user_bot_token t ON t.bot_id=b.id WHERE b.owner_idx=? AND b.deleted_at IS NULL ORDER BY b.created_at,b.id', [owner]);
-            return rows;
+            return rows.map(row => ({ ...row, stream: botStream(row.id) }));
         });
     }
     create(key: string, name: string, icon: string) {
@@ -59,7 +60,7 @@ export class UserBotRepository {
             const id = randomUUID(), secret = this.secrets.mint(id);
             await connection.execute('INSERT INTO user_bot(id,owner_idx,name,icon) VALUES(?,?,?,?)', [id, owner, name, icon]);
             await connection.execute('INSERT INTO user_bot_token(bot_id,token_hash,token_cipher,expires_at) VALUES(?,?,?,NULL)', [id, secret.hash, secret.cipher]);
-            return { id, name, icon };
+            return { id, name, icon, stream: botStream(id) };
         });
     }
     update(key: string, id: string, name: string, icon: string) {

@@ -1,3 +1,4 @@
+import { botStream } from '../../../../models/userbot/UserBotStream';
 import { Request, Response } from 'express';
 import { BaseRouter } from '../BaseRouter';
 import { UserBotRepository } from '../../../../models/userbot/UserBotRepository';
@@ -25,6 +26,8 @@ export const botCapabilities = {
             request: { body: 'raw binary image file (not multipart, JSON or base64)', contentTypes: botImagePolicy.mimeTypes, maxBytes: botImagePolicy.maxBytes },
             response: { status: 201, fields: ['url', 'hash', 'mimeType', 'width', 'height'], next: 'Send url as resource.msg with resource.type=image over the authenticated WebSocket.' },
             storage: 'Same Imgur upload and owner photo gallery as human images. Third-party hosting; no fixed retention guaranteed.' },
+        { method: 'GET', path: '/user-bots/stream', description: 'RTMP server and public stream key for this bot. Use in OBS without the chat token. No chat connection required.',
+            response: { status: 200, fields: ['server', 'streamKey'] } },
     ],
     imageUploadLimits: { ...botImagePolicy, maxConcurrentPerOwner: 1, receiveTimeoutSeconds: 60, providerTimeoutSeconds: 60, userBytesPerSecond: 1048576,
         totalBytesPerSecond: 5 * 1048576, adaptiveTraffic: true },
@@ -54,6 +57,10 @@ export class UserBotMediaRouter extends BaseRouter {
         const r = this.getRouter();
         r.use((_, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); next(); });
         r.get('/capabilities', (req, res) => this.guard(res, async () => { await this.authenticate(req); res.json(botCapabilities); }));
+        r.get('/stream', (req, res) => this.guard(res, async () => {
+            const bot = await this.authenticate(req);
+            res.json(botStream(bot.id));
+        }));
         r.post('/images', (req, res) => this.guard(res, () => this.upload(req, res)));
     }
     private authenticate(req: Request): Promise<Bot> {

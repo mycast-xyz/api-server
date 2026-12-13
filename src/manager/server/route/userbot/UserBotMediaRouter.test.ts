@@ -24,8 +24,15 @@ describe('user-bot API discovery and image upload', () => {
         expect((await fetch(base + '/capabilities', { headers: { Authorization: 'Bearer owner-key' } })).status).toBe(401);
         const res = await fetch(base + '/capabilities', { headers }); const data = await res.json();
         expect(res.status).toBe(200); expect(res.headers.get('cache-control')).toBe('no-store');
-        expect(data.endpoints.map((e: any) => e.path)).toEqual(['/user-bots/capabilities', '/user-bots/images']);
+        expect(data.endpoints.map((e: any) => e.path)).toEqual(['/user-bots/capabilities', '/user-bots/images', '/user-bots/stream']);
         expect(data.imageUploadLimits.maxBytes).toBe(botImagePolicy.maxBytes);
+    });
+    it('returns only the authenticated bot channel, ignoring requested IDs', async () => {
+        const { base } = await setup();
+        expect((await fetch(base + '/stream')).status).toBe(401);
+        const res = await fetch(base + '/stream?id=other', { headers });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({server: 'rtmp://mycast.xyz/live', streamKey: 'bottestbot'});
     });
     it('uploads binary image using authenticated owner and returns URL without posting chat', async () => {
         const { base, upload, repository } = await setup();

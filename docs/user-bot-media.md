@@ -48,3 +48,17 @@ API 저장소와 채팅 서버 저장소의 두 변경이 모두 필요합니다
 로컬 검사: API `node node_modules/vitest/vitest.mjs run src/manager/server/route/userbot/UserBotMediaRouter.test.ts`; 채팅 `node node_modules/vitest/vitest.mjs run src/app/models/userbot/UserBotMedia.test.ts`.
 
 배포 후에는 실제 토큰으로 capabilities 조회 → 소형 PNG 업로드 → image 채팅 전송 → 링크 채팅/제목 갱신 → 웹/Windows 표시와 봇/소유자 표시를 확인합니다. 운영 서버 파일은 SSH로 직접 수정하지 않습니다.
+
+## 봇 방송
+
+웹과 Windows 앱의 **내 봇**에서 방송 서버와 봇 스트림 키를 확인합니다.
+OBS 설정 → 방송 → 서비스 ‘사용자 지정’에서 서버와 스트림 키를 각각 입력합니다.
+봇 프로그램은 기존 봇 토큰으로 GET /user-bots/stream 을 요청하면 됩니다.
+
+~~~json
+{"server":"rtmp://mycast.xyz/live","streamKey":"bot0123456789ab4cde80123456789abcde"}
+~~~
+
+위 값은 예시입니다. 스트림 키는 공개 채널 식별자이며 채팅 토큰을 OBS에 입력하지 않습니다.
+소유자와 봇의 채팅 접속은 필요하지 않습니다. 채팅 토큰을 폐기하거나 재발급해도 채널은 유지됩니다.
+봇 삭제 후에는 체커 목록에서 사라지지만 송출 자체는 OBS에서 중지해야 합니다.
